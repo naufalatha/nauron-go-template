@@ -5,15 +5,13 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/gofiber/fiber/v3"
-
 	"github.com/naufalatha/nauron/core/config"
 	"github.com/naufalatha/nauron/core/health"
 	"github.com/naufalatha/nauron/database/gormx"
 	"github.com/naufalatha/nauron/http/fiberx"
 
 	"github.com/naufalatha/nauron-go-template/internal/app"
-	"github.com/naufalatha/nauron-go-template/internal/handler"
+	"github.com/naufalatha/nauron-go-template/internal/handler/example"
 	"github.com/naufalatha/nauron-go-template/internal/repository"
 	"github.com/naufalatha/nauron-go-template/internal/service"
 )
@@ -35,16 +33,14 @@ func run(ctx context.Context, fail context.CancelCauseFunc) error {
 		return err
 	}
 
-	// --- layers ---
-	example := handler.NewExample(service.NewExample(repository.NewExample(db), bus))
-
-	// --- routes ---
+	// --- server ---
 	// GET /ready: 503 while Postgres is unreachable and from the moment shutdown starts
 	probe := health.New(ctx, map[string]health.Check{"postgres": sqlDB.PingContext})
 	srv := fiberx.New(fiberx.WithName(app.Name()), fiberx.WithLogger(slog.Default()), fiberx.WithReadiness(probe))
-	v1 := srv.Group("/api/v1") // Group(prefix, decorators...), e.g. middleware.AuthUser()
-	v1.Handle(fiber.MethodGet, "/examples/:id", example.Get)
-	v1.Handle(fiber.MethodPost, "/examples", example.Create)
+	v1 := srv.Group("/api/v1")
+
+	// --- features: each handler registers its own routes (internal/handler/<feature>/routes.go) ---
+	example.New(service.NewExample(repository.NewExample(db), bus)).Routes(v1)
 
 	return srv.Run(ctx, ":"+config.String("PORT", "8080"), bus.Close, func() error { return gormx.Close(db) })
 }
