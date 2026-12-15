@@ -1,8 +1,11 @@
 services:
-  redis:
-    image: redis:7-alpine
-    ports: ["6379:6379"]
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: app
+    ports: ["5432:5432"]
 
   rabbitmq:
-    image: rabbitmq:3-management-alpine
+    image: rabbitmq:4-management-alpine
     ports: ["5672:5672", "15672:15672"]

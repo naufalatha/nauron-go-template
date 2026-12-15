@@ -3,7 +3,7 @@
 package handler
 
 import (
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 
 	"github.com/naufalatha/nauron/http/fiberx"
 
@@ -25,8 +25,8 @@ type createExampleReq struct {
 }
 
 // Get GET /api/v1/examples/:id
-func (h *Example) Get(c *fiber.Ctx) error {
-	e, err := h.svc.Get(c.UserContext(), c.Params("id"))
+func (h *Example) Get(c fiber.Ctx) error {
+	e, err := h.svc.Get(c.Context(), c.Params("id"))
 	if err != nil {
 		return err // business error -> its envelope; anything else -> 500, real error logged
 	}
@@ -34,13 +34,13 @@ func (h *Example) Get(c *fiber.Ctx) error {
 }
 
 // Create POST /api/v1/examples {"id":"1","name":"foo"}
-func (h *Example) Create(c *fiber.Ctx) error {
+func (h *Example) Create(c fiber.Ctx) error {
 	var req createExampleReq
 	if err := fiberx.Bind(c, &req); err != nil {
 		return err
 	}
 	e := model.Example{ID: req.ID, Name: req.Name}
-	if err := h.svc.Create(c.UserContext(), e); err != nil {
+	if err := h.svc.Create(c.Context(), e); err != nil {
 		return err
 	}
 	return fiberx.Created(c, e)

@@ -13,13 +13,12 @@ import (
 	"syscall"
 	"time"
 
-	goredis "github.com/redis/go-redis/v9"
+	"gorm.io/gorm"
 
 	"github.com/naufalatha/nauron/core/config"
 	"github.com/naufalatha/nauron/core/logger"
-	"github.com/naufalatha/nauron/core/tracer"
 	"github.com/naufalatha/nauron/core/tracer/otel"
-	"github.com/naufalatha/nauron/database/redisx"
+	"github.com/naufalatha/nauron/database/gormx"
 	"github.com/naufalatha/nauron/messaging/rabbitx"
 
 	"github.com/naufalatha/nauron-go-template/internal/model"
@@ -42,11 +41,12 @@ func Main(fn func(ctx context.Context, fail context.CancelCauseFunc) error) {
 	sigCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	ctx, fail := context.WithCancelCause(sigCtx)
 
-	// HTTP spans come from the server middleware; pass a tracer.Tracer to services for their own spans
+	// every nauron adapter takes its spans from the global provider installed here; for a span
+	// of your own: go.opentelemetry.io/otel.Tracer(app.Name()).Start(ctx, "Thing.Do")
 	_, shutdownTracer, err := otel.NewTracer(ctx,
-		tracer.WithServiceName(Name()),
-		tracer.WithEndpoint(config.String("OTEL_ENDPOINT", "")), // empty = tracing off
-		tracer.WithInsecure(config.Bool("OTEL_INSECURE", true)),
+		otel.WithServiceName(Name()),
+		otel.WithEndpoint(config.String("OTEL_ENDPOINT", "")), // empty = no export
+		otel.WithInsecure(config.Bool("OTEL_INSECURE", true)),
 	)
 	if err == nil {
 		err = fn(ctx, fail)
@@ -67,12 +67,12 @@ func Main(fn func(ctx context.Context, fail context.CancelCauseFunc) error) {
 	}
 }
 
-// Redis connects with REDIS_* env vars. REDIS_ADDR is required so a missing config fails at boot.
-func Redis(ctx context.Context) (*goredis.Client, error) {
-	return redisx.New(ctx,
-		redisx.WithAddress(config.Must("REDIS_ADDR")),
-		redisx.WithPassword(config.String("REDIS_PASSWORD", "")),
-		redisx.WithDB(config.Int("REDIS_DB", 0)),
+// Postgres connects to DATABASE_URL (required, so a missing config fails at boot). The schema
+// comes from migrations/ (make migrate), never from the service itself.
+func Postgres(ctx context.Context) (*gorm.DB, error) {
+	return gormx.New(ctx,
+		gormx.WithDSN(config.Must("DATABASE_URL")),
+		gormx.WithConnectionPool(config.Int("DB_MAX_IDLE", 10), config.Int("DB_MAX_OPEN", 25), 30*time.Minute),
 	)
 }
 
