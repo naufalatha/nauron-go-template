@@ -5,36 +5,35 @@ import (
 	"context"
 	"errors"
 
-	goredis "github.com/redis/go-redis/v9"
-
-	"github.com/naufalatha/nauron/database/redisx"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/naufalatha/nauron-go-template/internal/model"
 )
 
 type Example struct {
-	rdb *goredis.Client
+	db *gorm.DB
 }
 
-func NewExample(rdb *goredis.Client) *Example {
-	return &Example{rdb: rdb}
+func NewExample(db *gorm.DB) *Example {
+	return &Example{db: db}
 }
 
 // Get returns nil (and no error) when the example does not exist.
 func (r *Example) Get(ctx context.Context, id string) (*model.Example, error) {
-	name, err := r.rdb.Get(ctx, exampleKey(id)).Result()
-	if errors.Is(err, redisx.Nil) {
+	var e model.Example
+	err := r.db.WithContext(ctx).Table("examples").Where("id = ?", id).Take(&e).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	return &model.Example{ID: id, Name: name}, nil
+	return &e, nil
 }
 
 // Create stores e unless its ID is taken; created is false when it already existed.
 func (r *Example) Create(ctx context.Context, e model.Example) (created bool, err error) {
-	return r.rdb.SetNX(ctx, exampleKey(e.ID), e.Name, 0).Result()
+	res := r.db.WithContext(ctx).Table("examples").Clauses(clause.OnConflict{DoNothing: true}).Create(&e)
+	return res.RowsAffected == 1, res.Error
 }
-
-func exampleKey(id string) string { return "example:" + id }
