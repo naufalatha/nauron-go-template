@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Renames this service to your own module path: go.mod, every import and the README title.
+# Renames this service to your own module path: go.mod, every import and the README titles.
 # The service name in logs, traces and the Docker tag is the last part of the path.
 #
 #   scripts/rename.sh github.com/acme/order-service
@@ -22,7 +22,7 @@ go mod edit -module "$NEW"
 # only quoted import paths that start with the old module path
 find . -name '*.go' -not -path './.git/*' -print0 |
 	OLD=$OLD NEW=$NEW xargs -0 perl -pi -e 's{"\Q$ENV{OLD}\E(?=[/"])}{"$ENV{NEW}}g'
-NAME=${NEW##*/} perl -pi -e 's{^# .*}{# $ENV{NAME}} if $. == 1' README.md
+NAME=${NEW##*/} perl -pi -e 's{^# .*}{# $ENV{NAME}} if $. == 1; close ARGV if eof' README.md README.id.md
 gofmt -w .
 go build ./...
 

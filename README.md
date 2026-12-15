@@ -1,5 +1,7 @@
 # nauron-go-template
 
+**English** | [Bahasa Indonesia](README.id.md)
+
 Starter for a new Go microservice built on [nauron](https://github.com/naufalatha/nauron). It comes with one working example feature: an HTTP API that saves data to Postgres and publishes an event to RabbitMQ, and a worker that consumes it. Copy the pattern for your own features, then delete the example.
 
 ## Features
