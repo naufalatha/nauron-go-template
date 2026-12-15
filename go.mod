@@ -4,10 +4,10 @@ go 1.26.0
 
 require (
 	github.com/gofiber/fiber/v3 v3.8.0
-	github.com/naufalatha/nauron v0.7.2-0.20261215104414-318953e04c61
-	github.com/naufalatha/nauron/database/gormx v0.7.2-0.20261215104414-318953e04c61
-	github.com/naufalatha/nauron/http/fiberx v0.7.2-0.20261215104414-318953e04c61
-	github.com/naufalatha/nauron/messaging/rabbitx v0.7.2-0.20261215104414-318953e04c61
+	github.com/naufalatha/nauron v0.8.0
+	github.com/naufalatha/nauron/database/gormx v0.8.0
+	github.com/naufalatha/nauron/http/fiberx v0.8.0
+	github.com/naufalatha/nauron/messaging/rabbitx v0.8.0
 	github.com/rabbitmq/amqp091-go v1.17.0
 	gorm.io/gorm v1.31.2
 )
