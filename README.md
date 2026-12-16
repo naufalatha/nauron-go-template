@@ -51,11 +51,11 @@ The worker then logs `example created`.
 ## Project layout
 
 ```
-cmd/api/              api process: wiring and routes
+cmd/api/              api process: wiring
 cmd/worker/           worker process: queue -> consumer
 internal/app/         shared setup: logger, tracing, Postgres and RabbitMQ clients
 internal/model/       domain types and queue names
-internal/handler/     HTTP: read and validate the request, call the service, write the response
+internal/handler/     HTTP, one folder per feature: routes.go lists its routes, one file per endpoint
 internal/consumer/    RabbitMQ: decode the message, call the service
 internal/service/     business logic and business errors
 internal/repository/  database access
@@ -76,11 +76,11 @@ For a new `order` feature:
 2. `migrations/00002_create_orders.sql`: the table (`-- +goose Up` / `-- +goose Down`), then `make migrate`.
 3. `internal/repository/order.go`: database access.
 4. `internal/service/order.go`: business logic, plus `order_test.go`.
-5. `internal/handler/order.go`: request structs and handlers.
-6. Register the routes in `cmd/api/main.go`.
+5. `internal/handler/order/`: `handler.go` (struct and `New`), `routes.go` (the feature's routes) and one file per endpoint, such as `get.go` and `create.go`.
+6. Wire it in `cmd/api/main.go`: `order.New(service.NewOrder(repository.NewOrder(db))).Routes(v1)`.
 7. For a new queue: add it in `app.MQ`, write a handler in `internal/consumer/` and register it in `cmd/worker/main.go`.
 
-For routes that need a logged-in user, add `middleware.AuthUser()`: `srv.Group("/api/v1/me", middleware.AuthUser())`.
+For routes that need a logged-in user, add `middleware.AuthUser()` to the group in `Routes`: `api.Group("/orders", middleware.AuthUser())`.
 
 When done, delete the `example` files and drop the infrastructure your service does not use.
 

@@ -51,11 +51,11 @@ Setelah itu worker mencatat `example created` di log.
 ## Struktur project
 
 ```
-cmd/api/              proses api: wiring dan route
+cmd/api/              proses api: wiring
 cmd/worker/           proses worker: queue -> consumer
 internal/app/         setup bersama: logger, tracing, client Postgres dan RabbitMQ
 internal/model/       tipe domain dan nama queue
-internal/handler/     HTTP: baca dan validasi request, panggil service, tulis respons
+internal/handler/     HTTP, satu folder per fitur: routes.go berisi route-nya, satu file per endpoint
 internal/consumer/    RabbitMQ: decode pesan, panggil service
 internal/service/     logika bisnis dan error bisnis
 internal/repository/  akses database
@@ -76,11 +76,11 @@ Untuk fitur baru `order`:
 2. `migrations/00002_create_orders.sql`: tabelnya (`-- +goose Up` / `-- +goose Down`), lalu `make migrate`.
 3. `internal/repository/order.go`: akses database.
 4. `internal/service/order.go`: logika bisnis, plus `order_test.go`.
-5. `internal/handler/order.go`: struct request dan handler.
-6. Daftarkan route di `cmd/api/main.go`.
+5. `internal/handler/order/`: `handler.go` (struct dan `New`), `routes.go` (route fitur ini) dan satu file per endpoint, misalnya `get.go` dan `create.go`.
+6. Sambungkan di `cmd/api/main.go`: `order.New(service.NewOrder(repository.NewOrder(db))).Routes(v1)`.
 7. Untuk queue baru: tambahkan di `app.MQ`, tulis handler di `internal/consumer/` dan daftarkan di `cmd/worker/main.go`.
 
-Untuk route yang butuh user login, tambahkan `middleware.AuthUser()`: `srv.Group("/api/v1/me", middleware.AuthUser())`.
+Untuk route yang butuh user login, tambahkan `middleware.AuthUser()` ke group di `Routes`: `api.Group("/orders", middleware.AuthUser())`.
 
 Setelah selesai, hapus file `example` dan buang infrastruktur yang tidak dipakai service-mu.
 
