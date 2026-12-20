@@ -32,7 +32,7 @@ Requires Go 1.26+ and Docker.
 
 ```bash
 make infra        # start Postgres and RabbitMQ (RabbitMQ UI: http://localhost:15672, guest/guest)
-make migrate      # create the tables
+make migrate      # create the tables; if Postgres is still starting, wait a few seconds and retry
 make run-api      # HTTP on :8080
 make run-worker   # consumers, in a second terminal
 ```
@@ -46,7 +46,9 @@ curl -X POST localhost:8080/api/v1/examples -H 'Content-Type: application/json' 
 curl localhost:8080/api/v1/examples/1
 ```
 
-The worker then logs `example created`.
+The worker then logs `example created` with the same `request_id` as the POST response.
+
+To see retries and the dead-letter queue, open the RabbitMQ UI and publish a message that is not JSON to the `example.created` queue. It is retried 3 times, 10 seconds apart, then lands in `example.created.dlq`.
 
 ## Project layout
 
@@ -106,7 +108,8 @@ Environment variables. `make run-*` loads them from `.env`, which is created fro
 | Command | What it does |
 |---|---|
 | `make run-api` / `make run-worker` | Run locally with `.env` |
-| `make test` | Run the tests |
+| `make rename MODULE=...` | Rename the service to your module path |
+| `make test` | Run the tests. The repository tests need a migrated Postgres in `DATABASE_TEST_URL`; without it they are skipped |
 | `make infra` / `make infra-down` | Start / stop local Postgres and RabbitMQ |
 | `make migrate` / `make migrate-down` | Apply migrations / roll back the last one |
 | `make build` / `make docker` | Build the binaries / the Docker image |
@@ -118,4 +121,5 @@ One image holds both processes. It runs `/api` (port 8080) by default. Run the w
 - **Probes:** liveness at `/health`, readiness at `/ready`, for both processes.
 - **Shutdown:** add a `preStop` sleep (`sleep 5`) to the api so traffic stops before the server does.
 - **Migrations:** run them before each rollout, for example as a Kubernetes Job: `goose -dir migrations postgres "$DATABASE_URL" up`.
+- **Logs and traces:** logs are JSON on stdout, ready for an agent such as Grafana Alloy to send to Loki. Set `OTEL_ENDPOINT` to send traces to a collector, for example for Tempo or Jaeger.
 - **Security:** put the api behind an API gateway that authenticates users and removes `X-User-ID` from client requests.

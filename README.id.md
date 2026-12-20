@@ -32,7 +32,7 @@ Membutuhkan Go 1.26+ dan Docker.
 
 ```bash
 make infra        # jalankan Postgres dan RabbitMQ (UI RabbitMQ: http://localhost:15672, guest/guest)
-make migrate      # buat tabel
+make migrate      # buat tabel; kalau Postgres belum siap, tunggu beberapa detik lalu ulangi
 make run-api      # HTTP di :8080
 make run-worker   # consumer, di terminal kedua
 ```
@@ -46,7 +46,9 @@ curl -X POST localhost:8080/api/v1/examples -H 'Content-Type: application/json' 
 curl localhost:8080/api/v1/examples/1
 ```
 
-Setelah itu worker mencatat `example created` di log.
+Setelah itu worker mencatat `example created` di log, dengan `request_id` yang sama seperti respons POST.
+
+Untuk melihat retry dan dead-letter queue, buka UI RabbitMQ dan publish pesan yang bukan JSON ke queue `example.created`. Pesan itu diulang 3 kali dengan jeda 10 detik, lalu masuk ke `example.created.dlq`.
 
 ## Struktur project
 
@@ -106,7 +108,8 @@ Environment variable. `make run-*` memuatnya dari `.env`, yang dibuat dari `.env
 | Perintah | Fungsi |
 |---|---|
 | `make run-api` / `make run-worker` | Jalankan di lokal dengan `.env` |
-| `make test` | Jalankan test |
+| `make rename MODULE=...` | Ganti nama service sesuai module path kamu |
+| `make test` | Jalankan test. Test repository butuh Postgres yang sudah dimigrasi di `DATABASE_TEST_URL`; tanpa itu test-nya dilewati |
 | `make infra` / `make infra-down` | Nyalakan / matikan Postgres dan RabbitMQ lokal |
 | `make migrate` / `make migrate-down` | Terapkan migrasi / batalkan migrasi terakhir |
 | `make build` / `make docker` | Build binary / image Docker |
@@ -118,4 +121,5 @@ Satu image berisi kedua proses. Defaultnya menjalankan `/api` (port 8080). Jalan
 - **Probe:** liveness ke `/health`, readiness ke `/ready`, untuk kedua proses.
 - **Shutdown:** tambahkan `preStop` sleep (`sleep 5`) di api supaya traffic berhenti sebelum server berhenti.
 - **Migrasi:** jalankan sebelum setiap rollout, misalnya sebagai Kubernetes Job: `goose -dir migrations postgres "$DATABASE_URL" up`.
+- **Log dan trace:** log berupa JSON di stdout, siap dikirim ke Loki oleh agent seperti Grafana Alloy. Isi `OTEL_ENDPOINT` untuk mengirim trace ke collector, misalnya untuk Tempo atau Jaeger.
 - **Keamanan:** taruh api di belakang API gateway yang mengautentikasi user dan menghapus `X-User-ID` dari request client.
